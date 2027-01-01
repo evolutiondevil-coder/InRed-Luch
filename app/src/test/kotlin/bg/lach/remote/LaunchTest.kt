@@ -32,7 +32,7 @@ class LaunchTest {
         ui.runOnUiThread { vm.greet() }; assertNull(vm.opening)
         ui.waitUntil(5_000) { (ui.activity.application as QuietApp).web.asked == listOf(bg.lach.core.Release.LATEST) } // и веднъж пита за нова версия
         ui.onNodeWithText("Едно дистанционно за всичко вкъщи").assertExists()
-        ui.onNodeWithText("Включи предавателя").assertExists()
+        ui.onNodeWithText("Включи предавателя в USB порта").assertExists()
         assertEquals(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, ui.activity.requestedOrientation)
         ui.runOnUiThread { vm.held(up = true) }; ui.waitForIdle()
         assertEquals(ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT, ui.activity.requestedOrientation)

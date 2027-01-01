@@ -1,6 +1,7 @@
 package bg.lach.remote.ui
 
 import android.view.HapticFeedbackConstants
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -13,8 +14,12 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.*
 import androidx.compose.material.icons.rounded.*
@@ -38,10 +43,15 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import bg.lach.core.*
 import bg.lach.remote.BlasterState
 import bg.lach.remote.MainViewModel
@@ -137,12 +147,27 @@ fun Segments(all: List<String>, at: Int, modifier: Modifier = Modifier, onPick: 
     all.forEachIndexed { i, t -> val on = i == at; val c = MaterialTheme.colorScheme
         val bg by animateColorAsState(if (on) c.surfaceContainerHighest else c.surfaceContainerHighest.copy(alpha = 0f), label = "segment")
         Box(Modifier.weight(1f).clip(CircleShape).background(bg).selectable(on, role = Role.Tab) { onPick(i) }.heightIn(min = 44.dp).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-            Text(t, style = MaterialTheme.typography.labelLarge, color = if (on) c.onSurface else c.onSurfaceVariant, maxLines = 1) } }
+            WholeText(t, MaterialTheme.typography.labelLarge, if (on) c.onSurface else c.onSurfaceVariant, lines = 1, least = 0.6f) } }
 }
 
-/** Състояние на предавателя и обръщане на екрана: стоят заедно навсякъде, откъдето се излъчва. */
+/** Намалява шрифта, докато никоя дума не остане разкъсана на два реда и целият надпис се събере. */
+private data class WholeWords(val from: Float, val to: Float) : TextAutoSize {
+    override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit {
+        var s = from
+        while (s > to) {
+            val r = performLayout(constraints, text, s.sp)
+            val broken = (0 until r.lineCount - 1).any { i -> val e = r.getLineEnd(i); e in 1 until text.length && text[e - 1].isLetterOrDigit() && text[e].isLetterOrDigit() }
+            if (!broken && !r.hasVisualOverflow && !r.isLineEllipsized(r.lineCount - 1)) return s.sp
+            s -= 0.5f
+        }
+        return to.sp
+    }
+}
+
+/** Надпис на тясно място: първо ползва всички редове, после по-дребен шрифт и чак накрая многоточие. */
 @Composable
-fun Status(vm: MainViewModel) { BlasterPill(vm); FlipButton(vm) }
+fun WholeText(text: String, style: TextStyle, color: Color = Color.Unspecified, modifier: Modifier = Modifier, lines: Int = 2, least: Float = 0.72f, align: TextAlign = TextAlign.Center) =
+    Text(text, modifier, color, WholeWords(style.fontSize.value, style.fontSize.value * least), style = style, textAlign = align, maxLines = lines, overflow = TextOverflow.Ellipsis)
 
 /** Плочка-бутон на дистанционно. */
 @Composable
@@ -160,35 +185,69 @@ fun RemoteKey(
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
         if (icon != null) Icon(icon, null, Modifier.size(iconSize), tint = fg)
-        if (showLabel) Text(label, color = fg, style = if (icon != null) MaterialTheme.typography.labelSmall else if (label.length <= 3 && brush !is SolidColor) MaterialTheme.typography.titleLarge else MaterialTheme.typography.labelMedium,
-            textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (showLabel) WholeText(label, if (icon != null) MaterialTheme.typography.labelSmall else if (label.length <= 3 && brush !is SolidColor) MaterialTheme.typography.titleLarge else MaterialTheme.typography.labelMedium, fg, least = 0.6f)
     }
 }
 
-/** Състоянието на предавателя; точката проблясва при всяко излъчване. */
+private class Face(val short: String, val long: String, val color: Color, val act: String? = null)
+
+@Composable
+private fun face(s: BlasterState): Face { val look = LocalLook.current; return when (s) {
+    BlasterState.Unplugged -> Face("Включи предавателя", "Включи предавателя в USB порта", MaterialTheme.colorScheme.onSurfaceVariant)
+    BlasterState.NeedsPermission -> Face("Разреши достъп", "Предавателят чака разрешение", look.accent.b, "Разреши")
+    BlasterState.Connecting -> Face("Свързване…", "Свързване с предавателя…", look.accent.b)
+    is BlasterState.Ready -> Face("Готов", "Предавателят е готов", look.ok)
+    is BlasterState.Failed -> Face("Опитай пак", s.reason, look.danger, "Опитай пак")
+} }
+
+/** Точка, която проблясва при всяко излъчване. */
+@Composable
+private fun Spark(beam: Int, color: Color) {
+    val glow = remember { Animatable(0f) }
+    LaunchedEffect(beam) { if (beam > 0) { glow.snapTo(1f); glow.animateTo(0f, tween(500)) } }
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(16.dp)) {
+        Box(Modifier.size((8 + 8 * glow.value).dp).clip(CircleShape).background(color.copy(alpha = 0.35f)))
+        Box(Modifier.size(8.dp).clip(CircleShape).background(color))
+    }
+}
+
+/** Състоянието на предавателя като плочка: само където има място за нея. */
 @Composable
 fun BlasterPill(vm: MainViewModel, modifier: Modifier = Modifier) {
-    val st by vm.blaster.state.collectAsState()
-    val look = LocalLook.current; val c = MaterialTheme.colorScheme
-    val glow = remember { Animatable(0f) }
-    LaunchedEffect(vm.beam) { if (vm.beam > 0) { glow.snapTo(1f); glow.animateTo(0f, tween(500)) } }
-    val (text, color) = when (val s = st) {
-        BlasterState.Unplugged -> "Включи предавателя" to c.onSurfaceVariant
-        BlasterState.NeedsPermission -> "Разреши достъп" to look.accent.b
-        BlasterState.Connecting -> "Свързване…" to look.accent.b
-        is BlasterState.Ready -> "Готов" to look.ok
-        is BlasterState.Failed -> "Опитай пак" to look.danger
-    }
-    val act = st is BlasterState.NeedsPermission || st is BlasterState.Failed
+    val st by vm.blaster.state.collectAsState(); val f = face(st); val c = MaterialTheme.colorScheme
     Row(
-        modifier.clip(CircleShape).background(c.surfaceContainerHigh).then(if (act) Modifier.clickable(role = Role.Button) { vm.blaster.connect() } else Modifier).heightIn(min = 40.dp).padding(horizontal = 14.dp),
+        modifier.clip(CircleShape).background(c.surfaceContainerHigh).then(if (f.act != null) Modifier.clickable(role = Role.Button) { vm.blaster.connect() } else Modifier).heightIn(min = 40.dp).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(16.dp)) {
-            Box(Modifier.size((8 + 8 * glow.value).dp).clip(CircleShape).background(color.copy(alpha = 0.35f)))
-            Box(Modifier.size(8.dp).clip(CircleShape).background(color))
+        Spark(vm.beam, f.color)
+        Text(f.short, style = MaterialTheme.typography.labelLarge, color = if (f.act != null) c.onSurface else c.onSurfaceVariant, maxLines = 1)
+    }
+}
+
+/**
+ * Горе вдясно, откъдето се излъчва: готовият предавател и бутонът за обръщане.
+ * Когато предавателят не е готов, тук няма нищо, а обяснението е на свой ред отдолу ([BlasterStrip]), за да остава място за заглавието.
+ */
+@Composable
+fun Status(vm: MainViewModel, pill: Boolean = false) {
+    val st by vm.blaster.state.collectAsState(); val f = face(st)
+    if (st is BlasterState.Ready) { if (pill) BlasterPill(vm) else Box(Modifier.size(24.dp, 48.dp).semantics { contentDescription = f.long }, contentAlignment = Alignment.Center) { Spark(vm.beam, f.color) } }
+    FlipButton(vm)
+}
+
+/** Ред под заглавието, докато предавателят не е готов: казва какво липсва и дава бутон, ако има какво да се натисне. */
+@Composable
+fun BlasterStrip(vm: MainViewModel) {
+    val st by vm.blaster.state.collectAsState(); val c = MaterialTheme.colorScheme
+    // последният текст остава, докато редът се прибира
+    var last by remember { mutableStateOf(st) }; if (st !is BlasterState.Ready) last = st
+    AnimatedVisibility(st !is BlasterState.Ready) { val f = face(last)
+        Row(Modifier.fillMaxWidth().padding(start = Edge, end = Edge, top = 4.dp, bottom = 8.dp).clip(RoundedCornerShape(18.dp)).background(c.surfaceContainerHigh).then(if (f.act != null) Modifier.clickable(role = Role.Button) { vm.blaster.connect() } else Modifier)
+            .heightIn(min = 44.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Spark(vm.beam, f.color)
+            Text(f.long, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = if (f.act != null) c.onSurface else c.onSurfaceVariant)
+            f.act?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = c.primary) }
         }
-        Text(text, style = MaterialTheme.typography.labelLarge, color = if (act) c.onSurface else c.onSurfaceVariant, maxLines = 1)
     }
 }
 
@@ -199,16 +258,19 @@ fun FlipButton(vm: MainViewModel) = IconButton({ vm.flip() }) {
     Icon(Icons.Rounded.ScreenRotationAlt, if (vm.flipped) "Върни екрана в обикновено положение" else "Обърни екрана с предавателя напред", Modifier.rotate(turn), tint = if (vm.flipped) MaterialTheme.colorScheme.primary else LocalContentColor.current)
 }
 
+/** Горен панел. С [vm] показва и състоянието на предавателя; заглавието винаги има предимство пред всичко друго. */
 @Composable
-fun TopBar(title: String, subtitle: String? = null, onBack: (() -> Unit)?, actions: @Composable RowScope.() -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().topSafe().padding(start = if (onBack != null) 8.dp else 20.dp, end = 12.dp, top = 8.dp, bottom = 8.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+fun TopBar(title: String, subtitle: String? = null, onBack: (() -> Unit)?, vm: MainViewModel? = null, strip: Boolean = true, actions: @Composable RowScope.() -> Unit = {}) {
+    Row(Modifier.fillMaxWidth().topSafe().padding(start = if (onBack != null) 8.dp else 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         if (onBack != null) IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Назад") }
-        Column(Modifier.weight(1f).padding(start = if (onBack != null) 4.dp else 0.dp, end = 8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.weight(1f).padding(start = if (onBack != null) 4.dp else 0.dp, end = 4.dp)) {
+            WholeText(title, MaterialTheme.typography.titleLarge, align = TextAlign.Start)
+            if (!subtitle.isNullOrBlank()) WholeText(subtitle, MaterialTheme.typography.bodySmall, MaterialTheme.colorScheme.onSurfaceVariant, lines = 1, align = TextAlign.Start)
         }
+        if (vm != null) Status(vm)
         actions()
     }
+    if (vm != null && strip) BlasterStrip(vm)
 }
 
 /** Главният бутон на екрана. */
@@ -275,7 +337,11 @@ fun NameAndRoom(name: String, room: String, known: List<String>, onName: (String
 
 @Composable
 fun Bottom(content: @Composable ColumnScope.() -> Unit) =
-    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).bottomSafe().imePadding().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+
+/** Съдържание по средата на екрана, което се превърта, ако екранът е нисък или шрифтът е голям. */
+@Composable
+fun Centered(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), Arrangement.Center, Alignment.CenterHorizontally, content)
 
 @Composable
 fun Waiting(text: String) = Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) { CircularProgressIndicator(); Spacer(Modifier.height(16.dp)); Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant) }

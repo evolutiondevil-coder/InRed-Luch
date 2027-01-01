@@ -33,12 +33,12 @@ fun RemoteScreen(vm: MainViewModel, id: String) {
     val view = LocalView.current
     DisposableEffect(d, lib.settings.keepScreenOn) { vm.volumeTarget = d.takeIf { it.button(Key.VOL_UP) != null }; view.keepScreenOn = lib.settings.keepScreenOn; onDispose { vm.volumeTarget = null; view.keepScreenOn = false } }
     Column(Modifier.fillMaxSize()) {
-        TopBar(d.name, listOf(d.room, d.brand).filter { it.isNotBlank() }.joinToString(" · "), { vm.back() }) { Status(vm); IconButton({ vm.open(Screen.Edit(id)) }) { Icon(Icons.Rounded.Edit, "Промени уреда") } }
+        TopBar(d.name, listOf(d.room, d.brand).filter { it.isNotBlank() }.joinToString(" · "), { vm.back() }, vm) { IconButton({ vm.open(Screen.Edit(id)) }) { Icon(Icons.Rounded.Edit, "Промени уреда") } }
         if (d.acTable != null) {
             val t = background(d.acTable) { vm.table(d)?.also { it.keep() } }
             if (t == null) Waiting("Зареждане…") else AcPad(t, d.acState, { vm.setAc(d, it) }, { vm.acExtra(d, it) })
-        } else if (d.buttons.isEmpty()) Column(Modifier.fillMaxSize().padding(24.dp), Arrangement.Center, Alignment.CenterHorizontally) {
-            Text("Тук още няма бутони.", style = MaterialTheme.typography.titleLarge); Spacer(Modifier.height(16.dp)); BeamButton("Научи първия бутон", icon = Icons.Rounded.School) { vm.open(Screen.Edit(id)) }
+        } else if (d.buttons.isEmpty()) Centered {
+            Text("Тук още няма бутони.", style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center); Spacer(Modifier.height(16.dp)); BeamButton("Научи първия бутон", icon = Icons.Rounded.School) { vm.open(Screen.Edit(id)) }
         } else RemotePad(d) { b, fresh -> vm.press(b.code, fresh) }
     }
 }
@@ -67,7 +67,7 @@ fun RemotePad(d: SavedDevice, press: Press) {
         if (tabs.size > 1) Segments(tabs, tabs.indexOf(tab), Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) { tab = tabs[it] }
         // Късите дистанционни стоят по средата, където стига палецът.
         BoxWithConstraints(Modifier.weight(1f)) { val h = maxHeight
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = h).padding(horizontal = 20.dp).padding(top = 12.dp).bottomSafe().padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = h).padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)) {
             when (tab) {
                 "Основни" -> MainKeys(d, by, led, press)
                 "Цифри" -> Digits(by, press)

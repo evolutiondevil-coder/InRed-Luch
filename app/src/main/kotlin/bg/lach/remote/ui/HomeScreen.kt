@@ -24,10 +24,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import bg.lach.core.SavedDevice
 import bg.lach.core.Scene
 import bg.lach.remote.MainViewModel
@@ -47,13 +49,14 @@ fun HomeScreen(vm: MainViewModel) {
     val devices = lib.devices.filter { room == null || it.room == room }.sortedByDescending { it.pinned }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().topSafe().padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Лъч", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
-            Status(vm)
+            Text("Лъч", Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge, maxLines = 1, softWrap = false)
+            Status(vm, pill = true)
             IconButton({ vm.open(Screen.Settings) }) { Icon(Icons.Rounded.Settings, "Настройки") }
         }
-        if (lib.devices.isEmpty()) { UpdateCard(vm, Modifier.padding(horizontal = Edge, vertical = 8.dp)); Empty(vm); return@Column }
+        BlasterStrip(vm)
+        if (lib.devices.isEmpty()) { Empty(vm); return@Column }
         val update by vm.updater.state.collectAsState()
-        LazyVerticalGrid(GridCells.Adaptive(156.dp), Modifier.weight(1f), contentPadding = PaddingValues(Edge, 8.dp, Edge, 40.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyVerticalGrid(GridCells.Adaptive(156.dp), Modifier.weight(1f), contentPadding = PaddingValues(Edge, 8.dp, Edge, 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (update.release != null) item(span = { GridItemSpan(maxLineSpan) }) { UpdateCard(vm) }
             if (!lib.settings.welcomeSeen) item(span = { GridItemSpan(maxLineSpan) }) { AimHint(vm) }
             item(span = { GridItemSpan(maxLineSpan) }) { Scenes(vm, lib.scenes) }
@@ -82,7 +85,8 @@ private fun AimHint(vm: MainViewModel) = Column(Modifier.fillMaxWidth().clip(Rou
 
 @Composable
 private fun Empty(vm: MainViewModel) = Column(Modifier.fillMaxSize()) {
-    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp), Arrangement.Center) {
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp), Arrangement.Center) {
+        UpdateCard(vm, Modifier.padding(bottom = 24.dp))
         AimPicture(Modifier.fillMaxWidth(0.6f).align(Alignment.CenterHorizontally)); Spacer(Modifier.height(28.dp))
         Text("Едно дистанционно за всичко вкъщи", style = MaterialTheme.typography.headlineLarge)
         Spacer(Modifier.height(10.dp))
@@ -114,11 +118,13 @@ private fun Scenes(vm: MainViewModel, scenes: List<Scene>) = LazyRow(horizontalA
     }
 }
 
-private val CARD = 172.dp
+/** Височината на картите расте с размера на шрифта: в нея има два реда за името и един под него. */
+@Composable
+private fun cardHeight() = with(LocalDensity.current) { 142.dp + 61.sp.toDp() }
 
 @Composable
 private fun AddCard(onClick: () -> Unit) { val c = MaterialTheme.colorScheme
-    Column(Modifier.clip(RoundedCornerShape(26.dp)).border(1.5.dp, c.outlineVariant, RoundedCornerShape(26.dp)).clickable(role = Role.Button, onClick = onClick).height(CARD), Arrangement.Center, Alignment.CenterHorizontally) {
+    Column(Modifier.clip(RoundedCornerShape(26.dp)).border(1.5.dp, c.outlineVariant, RoundedCornerShape(26.dp)).clickable(role = Role.Button, onClick = onClick).height(cardHeight()), Arrangement.Center, Alignment.CenterHorizontally) {
         Box(Modifier.size(52.dp).clip(CircleShape).background(LocalLook.current.beam), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Add, null, tint = LocalLook.current.onBeam) }
         Spacer(Modifier.height(10.dp)); Text("Добави уред", style = MaterialTheme.typography.titleSmall)
     } }
@@ -128,14 +134,14 @@ private fun AddCard(onClick: () -> Unit) { val c = MaterialTheme.colorScheme
 private fun DeviceCard(vm: MainViewModel, d: SavedDevice) {
     val c = MaterialTheme.colorScheme; val look = LocalLook.current; val on = d.acTable != null && d.acState.power; val hue = look.hue(d.category); val shape = RoundedCornerShape(26.dp)
     Column(Modifier.clip(shape).background(c.surfaceContainer).background(Brush.linearGradient(listOf(hue.copy(alpha = if (look.dark) 0.16f else 0.12f), hue.copy(alpha = 0f)))).border(1.dp, edgeLight(), shape)
-        .clickable(role = Role.Button) { vm.open(Screen.Remote(d.id)) }.padding(14.dp).height(CARD - 28.dp)) {
+        .clickable(role = Role.Button) { vm.open(Screen.Remote(d.id)) }.height(cardHeight()).padding(12.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.Top) {
             CategoryBadge(d.category)
             Box(Modifier.size(48.dp).clip(CircleShape).background(if (on) look.beam else SolidColor(c.surfaceContainerHighest)).irPress("Вкл/Изкл ${d.name}", false) { vm.power(d) }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.PowerSettingsNew, null, tint = if (on) look.onBeam else c.onSurface) }
         }
         Spacer(Modifier.weight(1f))
-        Text(d.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(if (on) d.acState.mode.bg else listOf(d.room, d.brand).filter { it.isNotBlank() }.joinToString(" · ").ifEmpty { d.category.bg }, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        WholeText(d.name, MaterialTheme.typography.titleMedium, align = TextAlign.Start)
+        Text(listOf(d.room, if (on) d.acState.mode.bg else d.brand).filter { it.isNotBlank() }.joinToString(" · ").ifEmpty { d.category.bg }, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(8.dp))
         val pair = remember(d.buttons) { ROCKERS.firstOrNull { d.button(it.up) != null && d.button(it.down) != null } }
         when {
@@ -148,7 +154,7 @@ private fun DeviceCard(vm: MainViewModel, d: SavedDevice) {
 
 @Composable
 private fun Mini(label: String, down: String, up: String, onDown: suspend (Boolean) -> Unit, onUp: suspend (Boolean) -> Unit) = Row(Modifier.fillMaxWidth().height(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f)), verticalAlignment = Alignment.CenterVertically) {
-    RemoteKey(down, Modifier.size(48.dp, 44.dp), Icons.Rounded.Remove, CircleShape, hold = true, iconSize = 22.dp, plain = true, fire = onDown)
-    Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 1)
-    RemoteKey(up, Modifier.size(48.dp, 44.dp), Icons.Rounded.Add, CircleShape, hold = true, iconSize = 22.dp, plain = true, fire = onUp)
+    RemoteKey(down, Modifier.size(44.dp), Icons.Rounded.Remove, CircleShape, hold = true, iconSize = 22.dp, plain = true, fire = onDown)
+    WholeText(label, MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f), lines = 1, least = 0.6f)
+    RemoteKey(up, Modifier.size(44.dp), Icons.Rounded.Add, CircleShape, hold = true, iconSize = 22.dp, plain = true, fire = onUp)
 }

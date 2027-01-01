@@ -2,11 +2,13 @@ package bg.lach.remote
 
 import android.animation.ValueAnimator
 import android.content.pm.ActivityInfo
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.OrientationEventListener
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -36,7 +38,10 @@ class MainActivity : ComponentActivity() {
         // Началният екран на Android 12+ е същият пръстен като в първия кадър, затова се маха веднага, без свой преход.
         if (Build.VERSION.SDK_INT >= 31 && vm.opening != null) splashScreen.setOnExitAnimationListener { it.remove() }
         window.setBackgroundDrawableResource(R.color.window)
-        enableEdgeToEdge()
+        // Мястото под системните ленти се оцветява от приложението; Android не бива да слага свой полупрозрачен слой отгоре.
+        val clear = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
+        enableEdgeToEdge(clear, clear)
+        if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         setContent { LachRoot(vm) }
         // Повечето телефони не се обръщат сами на 180°, затова посоката се следи тук и се иска изрично.
         lifecycleScope.launch {

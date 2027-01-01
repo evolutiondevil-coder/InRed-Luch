@@ -20,6 +20,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import bg.lach.core.*
 import bg.lach.remote.BlasterState
@@ -94,7 +95,7 @@ fun ScanScreen(vm: MainViewModel, category: Category, brand: String?) {
     val tests = background(category, brand) { val db = vm.data.codes.await(); listOf(Key.POWER, Key.MUTE, Key.VOL_UP, Key.MENU, Key.LIGHT, Key.PLAY).filter { db.candidates(category, brand, it).isNotEmpty() } }
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize()) {
-        TopBar(brand ?: "Автоматично търсене", category.bg, { vm.back() }) { Status(vm) }
+        TopBar(brand ?: "Автоматично търсене", category.bg, { vm.back() }, vm)
         if (list == null || tests == null) { Waiting("Подреждам кодовете…"); return@Column }
         if (tests.isNotEmpty() && test !in tests) { LaunchedEffect(tests) { test = tests.first() }; return@Column }
         if (list.isEmpty()) { Text("За този уред няма пробен код. Избери точен модел или научи бутоните.", Modifier.padding(24.dp)); return@Column }
@@ -114,7 +115,7 @@ fun ScanScreen(vm: MainViewModel, category: Category, brand: String?) {
 fun AcScanScreen(vm: MainViewModel, brand: String?) {
     val list = background(brand) { vm.data.ac.await().candidates(brand) }
     Column(Modifier.fillMaxSize()) {
-        TopBar(brand ?: "Автоматично търсене", "Климатик", { vm.back() }) { Status(vm) }
+        TopBar(brand ?: "Автоматично търсене", "Климатик", { vm.back() }, vm)
         if (list == null) { Waiting("Подреждам кодовете…"); return@Column }
         val probe = AcState(true, AcMode.COOL, 24)
         Scanner(vm, list.size, { i -> list[i].let { t -> (listOf(t.title) + t.models.take(2)).joinToString(" · ") } }, "Включи ли се климатикът, или поне изписука ли?",
@@ -149,7 +150,7 @@ fun Waveform(code: IrCode, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun NeedBlaster(vm: MainViewModel) = Column(Modifier.fillMaxSize().padding(24.dp), Arrangement.Center, Alignment.CenterHorizontally) {
+fun NeedBlaster(vm: MainViewModel) = Centered {
     AimPicture(Modifier.fillMaxWidth(0.6f)); Spacer(Modifier.height(24.dp))
     Text("Включи IR предавателя в USB порта на телефона.", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center); Spacer(Modifier.height(16.dp)); BlasterPill(vm)
 }
@@ -182,10 +183,10 @@ fun IdentifyScreen(vm: MainViewModel, category: Category?) {
         listening = false
     }
     Column(Modifier.fillMaxSize()) {
-        TopBar("Познай уреда", category?.bg, { vm.back() }) { Status(vm) }
+        TopBar("Познай уреда", category?.bg, { vm.back() }, vm, strip = st is BlasterState.Ready)
         if (st !is BlasterState.Ready) { NeedBlaster(vm); return@Column }
         if (listening) {
-            Column(Modifier.weight(1f).fillMaxWidth().padding(24.dp), Arrangement.Center, Alignment.CenterHorizontally) {
+            Centered(Modifier.weight(1f)) {
                 ListeningPulse(); Spacer(Modifier.height(24.dp))
                 Text(if (codes.isEmpty()) "Насочи старото дистанционно към върха на предавателя и натисни „Вкл/Изкл“" else "Сега натисни друг бутон, например „Звук +“", style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(8.dp)); Text("Дръж го на 1–5 см. Натисни кратко, веднъж.", color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
@@ -228,7 +229,7 @@ private fun Pager(at: Int, count: Int, what: String, onMove: (Int) -> Unit) {
     if (count < 2) return
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton({ onMove(at - 1) }, enabled = at > 0) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Предишен вариант") }
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { Text("Вариант ${at + 1} от $count", style = MaterialTheme.typography.titleSmall); if (what.isNotBlank()) Text(what, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { Text("Вариант ${at + 1} от $count", style = MaterialTheme.typography.titleSmall); if (what.isNotBlank()) Text(what, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         IconButton({ onMove(at + 1) }, enabled = at < count - 1) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Следващ вариант") }
     }
 }
@@ -236,8 +237,8 @@ private fun Pager(at: Int, count: Int, what: String, onMove: (Int) -> Unit) {
 @Composable
 private fun SaveSheet(vm: MainViewModel, start: String, onDismiss: () -> Unit, onSave: (String, String) -> Unit) {
     var name by remember { mutableStateOf(vm.freeName(start)) }; var room by remember { mutableStateOf("") }
-    ModalBottomSheet(onDismiss) {
-        Column(Modifier.padding(horizontal = 20.dp).bottomSafe().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).bottomSafe().imePadding().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Как да се казва?", style = MaterialTheme.typography.titleLarge)
             NameAndRoom(name, room, vm.library.collectAsState().value.rooms, { name = it }, { room = it })
             BeamButton("Запази", Modifier.fillMaxWidth(), Icons.Rounded.Check, enabled = name.isNotBlank()) { onSave(name.trim(), room) }
@@ -251,7 +252,7 @@ fun PreviewScreen(vm: MainViewModel, remotes: List<DbRemote>) {
     val r = remotes[at]
     val device = background(r) { r.toDevice(vm.data.codes.await().buttons(r), r.category.bg) }
     Column(Modifier.fillMaxSize()) {
-        TopBar("Пробвай бутоните", "${r.brand} ${r.model}".trim(), { vm.back() }) { Status(vm) }
+        TopBar("Пробвай бутоните", "${r.brand} ${r.model}".trim(), { vm.back() }, vm)
         Pager(at, remotes.size, "${r.size} бутона") { at = it }
         Box(Modifier.weight(1f)) { if (device == null) Waiting("Зареждане…") else key(at) { RemotePad(device) { b, fresh -> vm.press(b.code, fresh) } } }
         Bottom { BeamButton("Работи, запази го", Modifier.fillMaxWidth(), Icons.Rounded.Check, enabled = device != null) { saving = true } }
@@ -265,7 +266,7 @@ fun AcPreviewScreen(vm: MainViewModel, tables: List<AcTable>, start: AcState?) {
     val t = tables[at]; val scope = rememberCoroutineScope()
     var state by remember(at) { mutableStateOf(t.fit(start ?: AcState())) }
     Column(Modifier.fillMaxSize()) {
-        TopBar("Пробвай климатика", t.title, { vm.back() }) { Status(vm) }
+        TopBar("Пробвай климатика", t.title, { vm.back() }, vm)
         Pager(at, tables.size, t.models.take(3).joinToString(", ")) { at = it }
         Box(Modifier.weight(1f)) { AcPad(t, state, { new -> val old = state; state = new; if (new.power || old.power) scope.launch { vm.sendAc(t, old, new) } }, { x -> scope.launch { t.extra(x)?.let { vm.transmit(it) } } }) }
         Bottom { BeamButton("Работи, запази го", Modifier.fillMaxWidth(), Icons.Rounded.Check) { saving = true } }

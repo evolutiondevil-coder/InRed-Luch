@@ -77,8 +77,8 @@ private class Teach(val button: SavedButton?)
 @Composable
 private fun ButtonSheet(vm: MainViewModel, d: SavedDevice, b: SavedButton, onDismiss: () -> Unit, onLearn: () -> Unit, onSave: (SavedButton) -> Unit, onDelete: () -> Unit) {
     var label by remember { mutableStateOf(b.label) }
-    ModalBottomSheet(onDismiss) {
-        Column(Modifier.padding(horizontal = 20.dp).bottomSafe().imePadding().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).bottomSafe().imePadding().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Field(label, "Надпис на бутона") { label = it }
             Waveform(b.code); Text(b.code.describe(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { QuietButton("Пробвай", Modifier.weight(1f), Icons.Rounded.PlayArrow) { vm.tap(b.code) }; QuietButton("Научи пак", Modifier.weight(1f), Icons.Rounded.School, onClick = onLearn) }
@@ -189,7 +189,7 @@ private fun StepSheet(lib: Library, onDismiss: () -> Unit, onPick: (SceneStep) -
             items(lib.devices) { RowItem(it.name, it.room, it.category.icon) { d = it } }
         } else if (x.acTable != null) {
             var ac by remember { mutableStateOf(x.acState.copy(power = true)) }
-            Column(Modifier.padding(horizontal = 20.dp).bottomSafe().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).bottomSafe().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(x.name, style = MaterialTheme.typography.titleLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (m in AcMode.entries) FilterChip(ac.mode == m, { ac = ac.copy(mode = m) }, { Text(m.bg) }, shape = CircleShape) }
                 Row(Modifier.fillMaxWidth(), Arrangement.Center, Alignment.CenterVertically) { FilledTonalIconButton({ ac = ac.copy(temp = maxOf(16, ac.temp - 1)) }) { Icon(Icons.Rounded.Remove, "По-хладно") }; Text("${ac.temp}°", Modifier.padding(horizontal = 24.dp), style = MaterialTheme.typography.displayMedium); FilledTonalIconButton({ ac = ac.copy(temp = minOf(30, ac.temp + 1)) }) { Icon(Icons.Rounded.Add, "По-топло") } }
@@ -217,8 +217,8 @@ fun SettingsScreen(vm: MainViewModel) {
         if (uri != null) scope.launch { val ok = withContext(Dispatchers.IO) { runCatching { ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(Library.encode(lib).toByteArray()) } }.isSuccess }; vm.say(if (ok) "Архивът е записан." else "Архивът не се записа.") } }
     val load = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) scope.launch { val t = withContext(Dispatchers.IO) { readText(ctx, uri) }; if (t == null) vm.say("Файлът не може да се прочете.") else if (lib.devices.isEmpty()) vm.restore(t) else pending = t } }
     Column(Modifier.fillMaxSize()) {
-        TopBar("Настройки", onBack = { vm.back() }) { Status(vm) }
-        LazyColumn(contentPadding = PaddingValues(Edge, 4.dp, Edge, 40.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        TopBar("Настройки", onBack = { vm.back() }, vm = vm)
+        LazyColumn(contentPadding = PaddingValues(Edge, 4.dp, Edge, 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item { Section("Как държиш телефона") }
             item {
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -232,10 +232,10 @@ fun SettingsScreen(vm: MainViewModel) {
             }
             item { Section("Външен вид") }
             item { Segments(ThemeMode.entries.map { it.bg }, s.theme.ordinal) { i -> vm.settings { it.copy(theme = ThemeMode.entries[i]) } } }
-            item { Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { ACCENTS.forEachIndexed { i, a ->
-                Column(Modifier.clip(RoundedCornerShape(16.dp)).clickable(role = Role.RadioButton) { vm.settings { it.copy(accent = i) } }.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            item { Row(Modifier.fillMaxWidth()) { ACCENTS.forEachIndexed { i, a ->
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable(role = Role.RadioButton) { vm.settings { it.copy(accent = i) } }.padding(horizontal = 2.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.size(44.dp).clip(CircleShape).background(Look(a, true).beam), contentAlignment = Alignment.Center) { if (i == s.accent) Icon(Icons.Rounded.Check, null, tint = LocalLook.current.onBeam) }
-                    Spacer(Modifier.height(4.dp)); Text(a.title, style = MaterialTheme.typography.labelSmall)
+                    Spacer(Modifier.height(4.dp)); WholeText(a.title, MaterialTheme.typography.labelSmall, lines = 1)
                 } } } }
             item { Section("Анимация при отваряне") }
             item {

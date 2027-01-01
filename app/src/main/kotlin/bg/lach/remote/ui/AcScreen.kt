@@ -46,7 +46,7 @@ fun AcPad(t: AcTable, s: AcState, onChange: (AcState) -> Unit, onExtra: (String)
     val look = LocalLook.current; val c = MaterialTheme.colorScheme; val col = s.mode.colors(look)
     fun set(x: AcState) { val f = t.fit(x); if (f != s) onChange(f) }
     val fans = remember(t, s.mode) { t.fansFor(s.mode) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).bottomSafe().padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Dial(t, s, col) { set(s.copy(temp = it)) }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             RemoteKey("По-хладно", Modifier.size(76.dp), Icons.Rounded.Remove, CircleShape, hold = true, iconSize = 32.dp) { set(s.copy(temp = s.temp - 1)) }
@@ -57,7 +57,7 @@ fun AcPad(t: AcTable, s: AcState, onChange: (AcState) -> Unit, onExtra: (String)
             for (m in t.modes) { val on = m == s.mode; val mc = m.colors(look)
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(if (on) SolidColor(mc.first.copy(alpha = 0.22f)) else SolidColor(c.surfaceContainer)).clickable(role = Role.RadioButton) { set(s.copy(mode = m)) }
                     .semantics { selected = on; contentDescription = m.bg }.heightIn(min = 72.dp).padding(horizontal = 2.dp, vertical = 10.dp), Arrangement.Center, Alignment.CenterHorizontally) {
-                    Icon(m.icon, null, tint = if (on) (if (look.dark) mc.second else c.onSurface) else c.onSurfaceVariant); Spacer(Modifier.height(4.dp)); Text(SHORT.getValue(m), style = MaterialTheme.typography.labelSmall, color = if (on) c.onSurface else c.onSurfaceVariant, maxLines = 1)
+                    Icon(m.icon, null, tint = if (on) (if (look.dark) mc.second else c.onSurface) else c.onSurfaceVariant); Spacer(Modifier.height(4.dp)); WholeText(SHORT.getValue(m), MaterialTheme.typography.labelSmall, if (on) c.onSurface else c.onSurfaceVariant, lines = 1)
                 } }
         }
         if (fans.size > 1) Options("Вентилатор", fans, s.fan, ::fanLabel) { set(s.copy(fan = it)) }

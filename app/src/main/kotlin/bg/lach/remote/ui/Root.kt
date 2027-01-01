@@ -14,6 +14,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import bg.lach.remote.MainViewModel
@@ -31,14 +32,17 @@ fun LachRoot(vm: MainViewModel) {
             val snack = remember { SnackbarHostState() }
             LaunchedEffect(Unit) { vm.messages.collectLatest { snack.currentSnackbarData?.dismiss(); snack.showSnackbar(it, duration = SnackbarDuration.Short) } }
             Turned(vm.flipped) {
-                // фонът стига до ръба, приближава се само съдържанието
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).graphicsLayer { val p = style?.arrival(clock.value) ?: 1f; scaleX = 0.94f + 0.06f * p; scaleY = scaleX }) { CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
+                // Фонът стига до ръба, а екраните свършват над долната лента и клавиатурата: под тях никога няма нищо скрито.
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).graphicsLayer { val p = style?.arrival(clock.value) ?: 1f; scaleX = 0.94f + 0.06f * p; scaleY = scaleX }.bottomSafe().imePadding()) { CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
                     var depth by remember { mutableIntStateOf(1) }
                     AnimatedContent(vm.stack.last(), transitionSpec = {
                         val dir = if (vm.stack.size >= depth) 1 else -1
                         depth = vm.stack.size
                         (fadeIn(tween(180)) + slideInHorizontally(tween(220)) { dir * it / 12 }) togetherWith fadeOut(tween(100))
                     }, label = "screen") { Show(it, vm) }
+                    // списъкът избледнява към долната лента, вместо да се отрязва рязко
+                    val bg = MaterialTheme.colorScheme.background
+                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(12.dp).background(Brush.verticalGradient(listOf(bg.copy(alpha = 0f), bg))))
                 } }
                 BeamGlow(vm.beam, fromTop = vm.flipped)
                 SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).bottomSafe().padding(bottom = 72.dp))

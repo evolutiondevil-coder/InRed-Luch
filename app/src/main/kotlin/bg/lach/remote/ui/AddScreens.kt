@@ -26,8 +26,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import bg.lach.core.*
 import bg.lach.remote.MainViewModel
 import bg.lach.remote.Screen
@@ -50,11 +52,11 @@ fun AddDeviceScreen(vm: MainViewModel) {
         if (q.length >= 2) LazyColumn(contentPadding = PaddingValues(Edge), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (found != null && found.isEmpty()) item { Text("Няма съвпадение. Избери вида на уреда и пробвай автоматичното търсене.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(8.dp)) }
             items(found.orEmpty()) { r -> RowItem("${r.brand} ${r.model}".trim(), "${r.category.bg} · ${r.size} бутона", r.category.icon) { vm.open(Screen.Preview(listOf(r))) } }
-        } else LazyVerticalGrid(GridCells.Adaptive(104.dp), contentPadding = PaddingValues(Edge, 12.dp, Edge, 32.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        } else LazyVerticalGrid(GridCells.Adaptive(96.dp), contentPadding = PaddingValues(Edge, 12.dp, Edge, 24.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item(span = { GridItemSpan(maxLineSpan) }) { RowItem("Познай по старото дистанционно", "Натискаш един бутон и уредът се намира сам", Icons.Rounded.SettingsRemote, highlight = true) { vm.open(Screen.Identify(null)) } }
             items(Category.entries) { c ->
-                Column(Modifier.clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceContainer).clickable(role = Role.Button) { vm.open(Screen.Method(c)) }.height(112.dp).fillMaxWidth().padding(10.dp), Arrangement.Center, Alignment.CenterHorizontally) {
-                    CategoryBadge(c, 48.dp); Spacer(Modifier.height(8.dp)); Text(c.bg, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                Column(Modifier.clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceContainer).clickable(role = Role.Button) { vm.open(Screen.Method(c)) }.height(with(LocalDensity.current) { 80.dp + 32.sp.toDp() }).fillMaxWidth().padding(8.dp), Arrangement.Center, Alignment.CenterHorizontally) {
+                    CategoryBadge(c, 48.dp); Spacer(Modifier.height(8.dp)); WholeText(c.bg, MaterialTheme.typography.labelMedium)
                 }
             }
         }
@@ -114,7 +116,7 @@ fun BrandsScreen(vm: MainViewModel, category: Category, scan: Boolean) {
         val names = all.map { it.name.lowercase() }.toSet()
         val top = POPULAR[category].orEmpty().filter { it.lowercase() in names }
         val list = all.filter { q.isBlank() || q.lowercase().trim() in it.name.lowercase() }
-        LazyColumn(contentPadding = PaddingValues(Edge, 8.dp, Edge, 32.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LazyColumn(contentPadding = PaddingValues(Edge, 8.dp, Edge, 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (q.isBlank() && top.isNotEmpty()) item {
                 FlowRow(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (b in top) SuggestionChip({ pick(b) }, { Text(b) }, shape = CircleShape) }
             }
@@ -134,7 +136,7 @@ fun ModelsScreen(vm: MainViewModel, category: Category, brand: String) {
         TopBar(brand, category.bg, { vm.back() })
         Field(q, "Търси модел", Modifier.padding(horizontal = Edge), Icons.Rounded.Search) { q = it }
         if (all == null || tables == null) { Waiting("Зареждане на базата…"); return@Column }
-        LazyColumn(contentPadding = PaddingValues(Edge, 8.dp, Edge, 32.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LazyColumn(contentPadding = PaddingValues(Edge, 8.dp, Edge, 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             itemsIndexed(tables) { i, t -> val name = t.models.take(3).joinToString(", ").ifEmpty { "Вариант ${i + 1}" }
                 if (hit(t.models.joinToString(" "))) RowItem(name, "${t.minTemp}–${t.maxTemp}° · " + t.modes.joinToString(", ") { it.bg.lowercase() }) { vm.open(Screen.AcPreview(listOf(t))) } }
             items(all.filter { hit(it.model) }) { r -> RowItem(r.model.ifBlank { "Общ модел" }, "${r.size} бутона") { vm.open(Screen.Preview(listOf(r))) } }
