@@ -1,0 +1,7 @@
+<resources>
+    <!-- От Android 12 системата сама показва начален екран: същият цвят и същият пръстен. -->
+    <style name="Theme.Lach" parent="Base.Lach">
+        <item name="android:windowSplashScreenBackground">@color/start</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/start_ring</item>
+    </style>
+</resources>

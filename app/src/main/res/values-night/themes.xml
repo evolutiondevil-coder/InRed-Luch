@@ -1,0 +1,4 @@
+<resources>
+    <color name="window">#0E1116</color>
+    <style name="Base.Lach" parent="android:Theme.Material.NoActionBar"><item name="android:windowBackground">@drawable/start</item></style>
+</resources>

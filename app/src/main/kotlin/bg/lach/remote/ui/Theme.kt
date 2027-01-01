@@ -1,0 +1,99 @@
+package bg.lach.remote.ui
+
+import android.app.Activity
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import bg.lach.core.Category
+import bg.lach.core.ThemeMode
+import bg.lach.remote.R
+
+/** Двуцветен акцент: [a] към [b] е лъчът, [deep] е за текст върху светъл фон. */
+class Accent(val title: String, val a: Color, val b: Color, val deep: Color)
+
+val ACCENTS = listOf(
+    Accent("Залез", Color(0xFFFF6B4A), Color(0xFFFFB03A), Color(0xFFB93A1A)),
+    Accent("Море", Color(0xFF19C8B9), Color(0xFF3C9BFF), Color(0xFF0B746B)),
+    Accent("Гора", Color(0xFF3FCB80), Color(0xFFB2DB4C), Color(0xFF1B7544)),
+    Accent("Лед", Color(0xFF52AEFF), Color(0xFF86E6FF), Color(0xFF145FA8)),
+    Accent("Орхидея", Color(0xFFF26BB5), Color(0xFFFF9C8A), Color(0xFFAB2A74)),
+)
+
+/** Собствен цвят за всеки вид уред, за да се намира с един поглед. */
+private val HUES = mapOf(
+    Category.TV to 0xFF7C9CFF, Category.AC to 0xFF55C6FF, Category.STB to 0xFFB08CFF, Category.PROJECTOR to 0xFFFF9E5E, Category.AUDIO to 0xFFE38CFF, Category.FAN to 0xFF55DEC4, Category.LED to 0xFFFFCB52, Category.DISC to 0xFF9AA8FF,
+    Category.CAMERA to 0xFFFF8CA3, Category.VACUUM to 0xFF8FDC7A, Category.HEATER to 0xFFFF8260, Category.AIR to 0xFF8CDDFF, Category.STREAMING to 0xFFFF7EB6, Category.DISPLAY to 0xFF8FB4D9, Category.OTHER to 0xFFB4BFCC)
+
+class Look(val accent: Accent, val dark: Boolean) {
+    val beam: Brush = Brush.linearGradient(listOf(accent.a, accent.b))
+    fun hue(c: Category): Color { val x = Color(HUES.getValue(c)); return if (dark) x else Color(x.red * 0.56f, x.green * 0.56f, x.blue * 0.60f) }
+    val onBeam = Color(0xFF17100C)
+    val danger = if (dark) Color(0xFFFF6B6B) else Color(0xFFC62F3B)
+    val ok = if (dark) Color(0xFF4CD68B) else Color(0xFF167A46)
+}
+
+val LocalLook = staticCompositionLocalOf { Look(ACCENTS[0], true) }
+
+@OptIn(ExperimentalTextApi::class)
+private val Manrope = FontFamily(listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold, FontWeight.ExtraBold).map {
+    Font(R.font.manrope, it, variationSettings = FontVariation.Settings(FontVariation.weight(it.weight)))
+})
+
+private fun style(size: Int, line: Int, w: FontWeight, track: Double = 0.0) = TextStyle(fontFamily = Manrope, fontSize = size.sp, lineHeight = line.sp, fontWeight = w, letterSpacing = track.sp)
+
+private val Type = Typography(
+    displayLarge = style(64, 68, FontWeight.Bold, -2.0), displayMedium = style(44, 50, FontWeight.Bold, -1.0), displaySmall = style(34, 40, FontWeight.Bold, -0.6),
+    headlineLarge = style(30, 36, FontWeight.ExtraBold, -0.5), headlineMedium = style(26, 32, FontWeight.Bold, -0.4), headlineSmall = style(22, 28, FontWeight.Bold, -0.2),
+    titleLarge = style(20, 26, FontWeight.Bold, -0.1), titleMedium = style(16, 22, FontWeight.Bold), titleSmall = style(14, 20, FontWeight.SemiBold),
+    bodyLarge = style(16, 24, FontWeight.Medium), bodyMedium = style(14, 20, FontWeight.Medium), bodySmall = style(12, 17, FontWeight.Medium),
+    labelLarge = style(14, 20, FontWeight.Bold), labelMedium = style(12, 16, FontWeight.Bold), labelSmall = style(11, 14, FontWeight.SemiBold),
+)
+
+private fun scheme(a: Accent, dark: Boolean) = if (dark) darkColorScheme(
+    primary = a.a, onPrimary = Color(0xFF17100C), primaryContainer = a.a.copy(alpha = 0.18f).over(Color(0xFF151A21)), onPrimaryContainer = a.b,
+    secondary = a.b, onSecondary = Color(0xFF17100C), secondaryContainer = Color(0xFF2B3441), onSecondaryContainer = Color(0xFFE9EDF3), tertiary = a.b, onTertiary = Color(0xFF17100C),
+    background = Color(0xFF0E1116), onBackground = Color(0xFFE9EDF3), surface = Color(0xFF0E1116), onSurface = Color(0xFFE9EDF3), surfaceVariant = Color(0xFF222A35), onSurfaceVariant = Color(0xFFA3AFBF),
+    surfaceContainerLowest = Color(0xFF0A0C10), surfaceContainerLow = Color(0xFF151A21), surfaceContainer = Color(0xFF1A2029), surfaceContainerHigh = Color(0xFF222A35), surfaceContainerHighest = Color(0xFF2B3441),
+    outline = Color(0xFF556173), outlineVariant = Color(0xFF2A333F), error = Color(0xFFFF6B6B), onError = Color(0xFF1B0707), inverseSurface = Color(0xFFE9EDF3), inverseOnSurface = Color(0xFF151A21), surfaceTint = Color.Transparent,
+) else lightColorScheme(
+    primary = a.deep, onPrimary = Color.White, primaryContainer = a.a.copy(alpha = 0.16f).over(Color.White), onPrimaryContainer = a.deep,
+    secondary = a.deep, onSecondary = Color.White, secondaryContainer = Color(0xFFE2E7ED), onSecondaryContainer = Color(0xFF12161C), tertiary = a.deep, onTertiary = Color.White,
+    background = Color(0xFFF4F5F7), onBackground = Color(0xFF12161C), surface = Color(0xFFF4F5F7), onSurface = Color(0xFF12161C), surfaceVariant = Color(0xFFE2E7ED), onSurfaceVariant = Color(0xFF566272),
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color.White, surfaceContainer = Color.White, surfaceContainerHigh = Color(0xFFE9EDF2), surfaceContainerHighest = Color(0xFFDDE3EA),
+    outline = Color(0xFF8C97A5), outlineVariant = Color(0xFFD5DBE3), error = Color(0xFFC62F3B), onError = Color.White, inverseSurface = Color(0xFF1A2029), inverseOnSurface = Color(0xFFF4F5F7), surfaceTint = Color.Transparent,
+)
+
+private fun Color.over(b: Color) = Color(red * alpha + b.red * (1 - alpha), green * alpha + b.green * (1 - alpha), blue * alpha + b.blue * (1 - alpha))
+
+@Composable
+fun LachTheme(mode: ThemeMode, accent: Int, darkBars: Boolean = false, content: @Composable () -> Unit) {
+    val dark = when (mode) { ThemeMode.SYSTEM -> isSystemInDarkTheme(); ThemeMode.DARK -> true; ThemeMode.LIGHT -> false }
+    val a = ACCENTS.getOrElse(accent) { ACCENTS[0] }
+    val view = LocalView.current
+    SideEffect {
+        (view.context as? Activity)?.window?.let { w -> WindowCompat.getInsetsController(w, view).run { val light = !dark && !darkBars; isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light } }
+    }
+    CompositionLocalProvider(LocalLook provides Look(a, dark)) {
+        MaterialTheme(scheme(a, dark), Shapes(RoundedCornerShape(8.dp), RoundedCornerShape(12.dp), RoundedCornerShape(18.dp), RoundedCornerShape(24.dp), RoundedCornerShape(32.dp)), Type, content)
+    }
+}

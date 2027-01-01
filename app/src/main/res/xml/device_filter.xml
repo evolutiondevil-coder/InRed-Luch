@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ELKsmart / Ocrustar: производител 0x045C (1116), всички модели -->
+    <usb-device vendor-id="1116" />
+</resources>
