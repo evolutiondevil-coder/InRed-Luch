@@ -58,11 +58,12 @@ class MainViewModel(val blaster: IrBlaster, private val store: Store, val data: 
     private var updateJob: Job? = null
     private fun updating(block: suspend () -> Unit) { if (updateJob?.isActive != true) updateJob = viewModelScope.launch { block() } }
 
-    /** При всяко отваряне; самата проверка е най-много веднъж на ден и само ако е разрешена в Настройки. */
+    /** При всяко отваряне, ако е разрешено в Настройки. */
     fun startUpdates() = updating { updater.start(library.value.settings.updates) }
     fun checkUpdate() = updating { updater.check() }
     /** Тегли, ако още не е свалено, и отваря прозореца за инсталиране. */
-    fun loadUpdate() { val r = updater.state.value.release ?: return; updating { if (updater.load(r)) updater.install(r) } }
+    fun loadUpdate() { val r = updater.state.value.release ?: return; if (updater.state.value is Update.Loading) return
+        updateJob?.cancel(); updateJob = null; updating { if (updater.load(r)) updater.install(r) } } // проверката в момента не бива да спира бутона
     fun stopUpdate() { updateJob?.cancel() }
 
     // ------------------------------------------------------------ посока на екрана

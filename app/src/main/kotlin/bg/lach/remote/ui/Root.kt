@@ -47,6 +47,9 @@ fun LachRoot(vm: MainViewModel) {
                 BeamGlow(vm.beam, fromTop = vm.flipped)
                 SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).bottomSafe().padding(bottom = 72.dp))
                 style?.let { Opening(it, clock) { vm.opened() } }
+                // Новата версия се показва сама, но след анимацията и без да прекъсва работата с някое дистанционно.
+                val ask by vm.updater.ask.collectAsState(); val at = vm.stack.last()
+                if (ask && style == null && (at == Screen.Home || at == Screen.Settings)) UpdateSheet(vm)
             }
         }
     }

@@ -59,22 +59,37 @@ class Updater(private val ctx: Context, private val web: Web = GitHub, private v
     val state: StateFlow<Update> = current
     private val prefs by lazy { ctx.getSharedPreferences("update", Context.MODE_PRIVATE) }
     private val dir get() = File(ctx.cacheDir, "update")
+    private val asking = MutableStateFlow(false)
+    /** Дали прозорецът с новата версия трябва да е отворен. */
+    val ask: StateFlow<Boolean> = asking
+    private var last = 0L
 
-    /** При отваряне на приложението. Пита GitHub най-много веднъж на ден и мълчи, ако няма връзка. */
+    /**
+     * При всяко отваряне на приложението. Намерената преди версия се показва веднага, а GitHub се пита отново:
+     * винаги при ново стартиране, а при връщане в отвореното приложение най-много на 5 минути. Без връзка мълчи.
+     */
     suspend fun start(auto: Boolean) = withContext(Dispatchers.IO) {
         if (current.value is Update.Loading || current.value is Update.Ready) return@withContext
         val known = prefs.getString("found", null)?.let { runCatching { Release.parse(it) }.getOrNull() }?.takeIf { it.code > own }
         if (known == null) dir.deleteRecursively() // остатък от вече инсталирана версия
         if (!auto) return@withContext
-        if (known != null && current.value == Update.None) current.value = Update.Found(known)
-        if (abs(now() - prefs.getLong("checked", 0)) < DAY) return@withContext
-        try { look()?.let { current.value = Update.Found(it) } ?: run { current.value = Update.None } } catch (e: CancellationException) { throw e } catch (_: Exception) { }
+        if (known != null && current.value == Update.None) offer(known)
+        if (abs(now() - last) < PAUSE) return@withContext
+        val r = try { look() } catch (e: CancellationException) { throw e } catch (_: Exception) { return@withContext }
+        ensureActive() // междувременно може да е натиснато „Обнови“
+        if (r == null) { current.value = Update.None; asking.value = false } else if (r != current.value.release || current.value is Update.Found) offer(r)
     }
+
+    /** Показва версията; прозорецът се отваря сам, освен ако за нея вече е натиснато „По-късно“ през последния ден. */
+    private fun offer(r: Release) { current.value = Update.Found(r); if (prefs.getInt("later", 0) != r.code || abs(now() - prefs.getLong("laterAt", 0)) >= DAY) asking.value = true }
+
+    /** Отваря прозореца с новата версия. */
+    fun open() { asking.value = true }
 
     /** Бутонът „Провери сега“. */
     suspend fun check() = withContext(Dispatchers.IO) {
         current.value = Update.Checking
-        current.value = try { look()?.let { Update.Found(it) } ?: Update.Latest } catch (e: CancellationException) { current.value = Update.None; throw e } catch (_: Exception) {
+        current.value = try { look()?.let { asking.value = true; Update.Found(it) } ?: Update.Latest } catch (e: CancellationException) { current.value = Update.None; throw e } catch (_: Exception) {
             Update.Failed(null, "Няма връзка с GitHub. Виж дали телефонът има интернет и опитай пак.")
         }
     }
@@ -82,12 +97,12 @@ class Updater(private val ctx: Context, private val web: Web = GitHub, private v
     private fun look(): Release? {
         val text = web.open(Release.LATEST).use { it.readNBytesCompat(64_000) }.decodeToString()
         val r = Release.parse(text).takeIf { it.code > own && it.minSdk <= Build.VERSION.SDK_INT }
-        prefs.edit { putLong("checked", now()); if (r != null) putString("found", text) else remove("found") }
+        last = now(); prefs.edit { remove("checked"); if (r != null) putString("found", text) else remove("found") }
         return r
     }
 
-    /** Картата се скрива и се връща при следващата дневна проверка. */
-    fun later() { prefs.edit { remove("found"); putLong("checked", now()) }; current.value = Update.None }
+    /** Затваря прозореца. За същата версия се отваря сам чак на другия ден, а дотогава остава само редът на началния екран. */
+    fun later() { asking.value = false; current.value.release?.let { r -> prefs.edit { putInt("later", r.code); putLong("laterAt", now()) } } }
 
     /** Тегли и проверява файла. Връща true, когато е готов за инсталиране. */
     suspend fun load(r: Release): Boolean = withContext(Dispatchers.IO) {
@@ -146,6 +161,7 @@ class Updater(private val ctx: Context, private val web: Web = GitHub, private v
 
     private companion object {
         const val DAY = 20 * 3600_000L
+        const val PAUSE = 5 * 60_000L // толкова пази файла и самият GitHub
         @Suppress("DEPRECATION") val FLAGS = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
 
         @Suppress("DEPRECATION")

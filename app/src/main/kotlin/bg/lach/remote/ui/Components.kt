@@ -6,6 +6,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.selection.selectable
@@ -38,6 +39,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
@@ -342,6 +344,10 @@ fun Bottom(content: @Composable ColumnScope.() -> Unit) =
 /** Съдържание по средата на екрана, което се превърта, ако екранът е нисък или шрифтът е голям. */
 @Composable
 fun Centered(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), Arrangement.Center, Alignment.CenterHorizontally, content)
+
+/** Логото: от картината за иконата се вижда средната част, както я изрязва и телефонът. */
+@Composable
+fun Logo(size: Dp, modifier: Modifier = Modifier) = Image(painterResource(bg.lach.remote.R.mipmap.ic_launcher_art), null, modifier.size(size).clip(RoundedCornerShape(size * 0.28f)).scale(1.5f))
 
 @Composable
 fun Waiting(text: String) = Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) { CircularProgressIndicator(); Spacer(Modifier.height(16.dp)); Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant) }

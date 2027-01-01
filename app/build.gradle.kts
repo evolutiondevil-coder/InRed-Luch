@@ -17,8 +17,8 @@ android {
         applicationId = "bg.lach.remote"
         minSdk = 26
         targetSdk = 37
-        versionCode = 5
-        versionName = "1.4"
+        versionCode = 6
+        versionName = "1.5"
     }
     signingConfigs {
         if (signing.isNotEmpty()) create("release") {
@@ -51,7 +51,7 @@ android {
             it.systemProperty("frames", providers.gradleProperty("frames").getOrElse("")) // папка за кадрите на видеото с анимациите
             it.systemProperty("only", providers.gradleProperty("only").getOrElse("")) // само една от тях, напр. NEON
             it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
-            it.maxHeapSize = "3g"
+            it.maxHeapSize = "3g"; it.maxParallelForks = 2
             it.jvmArgs("--add-exports=java.base/jdk.internal.access=ALL-UNNAMED", "--add-opens=java.base/jdk.internal.access=ALL-UNNAMED")
         }
     }

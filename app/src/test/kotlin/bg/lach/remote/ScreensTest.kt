@@ -184,15 +184,17 @@ class ScreensTest {
         vm.hold(HoldMode.NORMAL); vm.held(up = false); vm.held(up = true); assertFalse(vm.flipped)
     }
 
-    /** Картата за нова версия: показва се, тегли, обяснява грешката и не закрива уредите. */
+    /** Прозорецът за нова версия: отваря се сам, тегли, обяснява грешката, а след „По-късно“ остава само ред на началния екран. */
     @Test fun updates() {
         web.publish(99, "1.4", ByteArray(5_400_000), news = "\"Нови марки климатици\",\"По-бързо разпознаване на старо дистанционно\"", sha = "0".repeat(64))
-        start(); vm.startUpdates(); await("Нова версия 1.4"); await("Първия път Android ще поиска"); shot("27-nova-versiya-prazno")
-        demo(); await("Уредба"); await("Обнови"); shot("28-nova-versiya")
+        start(); vm.startUpdates(); await("Нова версия 1.4"); await("Първия път Android ще поиска"); await("Обнови"); demo(); await("Уредба"); shot("28-nova-versiya")
         ui.onNodeWithText("Обнови").performClick(); await("пристигна повреден"); await("Опитай пак")
-        ui.onNodeWithText("По-късно").performClick(); ui.waitForIdle(); ui.onNodeWithText("Нова версия 1.4").assertDoesNotExist()
+        ui.onNodeWithText("По-късно").performClick(); ui.waitUntil(5_000) { !vm.updater.ask.value }; ui.waitForIdle(); ui.onNodeWithText("По-късно").assertDoesNotExist(); await("Нова версия 1.4"); shot("27-nova-versiya-red")
+        ui.onNodeWithText("Нова версия 1.4").performClick(); await("По-късно"); ui.onNodeWithText("По-късно").performClick(); ui.waitUntil(5_000) { !vm.updater.ask.value }
+        // отворено дистанционно не се прекъсва; прозорецът изчаква връщането
+        vm.home(Screen.Remote("tv")); vm.updater.open(); ui.waitForIdle(); ui.onNodeWithText("По-късно").assertDoesNotExist(); vm.home(); await("По-късно"); vm.updater.later(); ui.waitForIdle()
         vm.home(Screen.Settings); await("Как държиш"); fun to(t: String) = ui.onNode(hasScrollAction()).performScrollToNode(hasText(t, substring = true))
-        to("Провери сега"); ui.onNodeWithText("Провери сега").performClick(); ui.waitUntil(5_000) { vm.updater.state.value is Update.Found }; to("Данните ти остават"); shot("29-obnovyavane")
+        to("Провери сега"); ui.onNodeWithText("Провери сега").performClick(); await("По-късно"); ui.onNodeWithText("По-късно").performClick(); ui.waitUntil(5_000) { !vm.updater.ask.value }; ui.waitForIdle(); to("Данните ти остават"); shot("29-obnovyavane")
         web.publish(1, "1.0", ByteArray(5)); ui.onNodeWithText("Провери сега").performClick(); await("Имаш последната версия")
         web.files.clear(); ui.onNodeWithText("Провери сега").performClick(); await("Няма връзка с GitHub")
         ui.onNodeWithText("Проверявай за нова версия").performClick(); assertFalse(vm.library.value.settings.updates)

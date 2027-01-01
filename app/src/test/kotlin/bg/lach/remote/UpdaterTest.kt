@@ -75,18 +75,36 @@ class UpdaterTest {
         assertNull(shadowOf(app).nextStartedActivity)
     }
 
-    @Test fun asksOnceADayAndOnlyWhenAllowed() = runBlocking {
+    @Test fun asksOnEveryStartAndShowsItself() = runBlocking {
+        val minute = 60_000L; val hour = 60 * minute
         web.publish(4, "1.3", apk); val u = updater()
         u.start(auto = false); assertEquals(0, web.asked.size)
-        u.start(auto = true); assertEquals(1, web.asked.size); assertEquals(Update.None, u.state.value)
-        time += 3_600_000; updater().start(auto = true); assertEquals(1, web.asked.size)
-        val r = web.publish(9, "9.9", apk); time += 24 * 3_600_000; val v = updater(); v.start(auto = true); assertEquals(2, web.asked.size); assertEquals(Update.Found(r), v.state.value)
-        // при следващо отваряне картата е там веднага, без нова връзка; изключената настройка я скрива
-        val w = updater(); w.start(auto = true); assertEquals(Update.Found(r), w.state.value); assertEquals(2, web.asked.size)
-        val x = updater(); x.start(auto = false); assertEquals(Update.None, x.state.value)
-        // „По-късно“ я връща чак на другия ден
-        w.later(); assertEquals(Update.None, w.state.value); val y = updater(); y.start(auto = true); assertEquals(Update.None, y.state.value)
-        time += 24 * 3_600_000; y.start(auto = true); assertEquals(Update.Found(r), y.state.value)
+        u.start(auto = true); assertEquals(1, web.asked.size); assertEquals(Update.None, u.state.value); assertFalse(u.ask.value)
+        // връщане в отвореното приложение: не пита през няколко секунди, но пита след 5 минути
+        time += minute; u.start(auto = true); assertEquals(1, web.asked.size)
+        val r = web.publish(9, "9.9", apk); time += 5 * minute; u.start(auto = true); assertEquals(2, web.asked.size); assertEquals(Update.Found(r), u.state.value); assertTrue(u.ask.value)
+        // ново стартиране: пита винаги и прозорецът се отваря сам; без интернет намереното преди пак се показва
+        val v = updater(); v.start(auto = true); assertEquals(3, web.asked.size); assertEquals(Update.Found(r), v.state.value); assertTrue(v.ask.value)
+        val kept = HashMap(web.files); web.files.clear(); val w = updater(); w.start(auto = true); assertEquals(Update.Found(r), w.state.value); assertTrue(w.ask.value); web.files.putAll(kept)
+        val x = updater(); x.start(auto = false); assertEquals(Update.None, x.state.value); assertFalse(x.ask.value)
+        // „По-късно“: прозорецът се връща чак на другия ден, но редът за новата версия остава и го отваря
+        w.later(); assertFalse(w.ask.value); assertEquals(Update.Found(r), w.state.value)
+        time += hour; val y = updater(); y.start(auto = true); assertEquals(Update.Found(r), y.state.value); assertFalse(y.ask.value); y.open(); assertTrue(y.ask.value)
+        time += 24 * hour; w.start(auto = true); assertTrue("и когато приложението не е затваряно", w.ask.value); val z = updater(); z.start(auto = true); assertTrue(z.ask.value)
+        // още по-нова версия се показва веднага, въпреки „По-късно“ за предишната
+        z.later(); val n = web.publish(10, "10.0", apk); val q = updater(); q.start(auto = true); assertEquals(Update.Found(n), q.state.value); assertTrue(q.ask.value)
+        // версията е изтеглена обратно от GitHub
+        web.publish(4, "1.3", apk); val e = updater(); e.start(auto = true); assertEquals(Update.None, e.state.value); assertFalse(e.ask.value)
+    }
+
+    /** „Обнови“, докато още се чака отговор от GitHub: закъснялата проверка не бива да върне прозореца назад. */
+    @Test fun lateCheckDoesNotUndoLoading() = runBlocking {
+        val r = web.publish(9, "9.9", apk); archive(); updater().start(auto = true)
+        val asked = CompletableDeferred<Unit>(); val answer = java.util.concurrent.CountDownLatch(1)
+        val u = Updater(app, { a -> if (a == Release.LATEST) { asked.complete(Unit); answer.await() }; web.open(a) }, 4) { time }
+        val check = launch(Dispatchers.Default) { u.start(auto = true) }
+        asked.await(); assertEquals(Update.Found(r), u.state.value); check.cancel()
+        assertTrue(u.load(r)); answer.countDown(); check.join(); assertEquals(Update.Ready(r), u.state.value)
     }
 
     @Test fun staysQuietOffline() = runBlocking {
@@ -95,7 +113,7 @@ class UpdaterTest {
         for (bad in listOf("<html>", "{}", "{\"code\":9,\"version\":\"9.9\",\"file\":\"../../x.apk\",\"size\":5,\"sha256\":\"${"a".repeat(64)}\"}", "x".repeat(70_000))) { web.files[Release.LATEST] = bad.toByteArray(); u.check(); assertTrue(u.state.value is Update.Failed) }
         web.publish(4, "1.3", apk); u.check(); assertEquals(Update.Latest, u.state.value)
         // неуспешната проверка не се брои: щом има връзка, пита пак
-        val n = web.asked.size; app.getSharedPreferences("update", 0).edit().clear().commit(); web.files.clear(); val v = updater(); v.start(true); v.start(true); assertEquals(n + 2, web.asked.size)
+        val n = web.asked.size; web.files.clear(); val v = updater(); v.start(true); v.start(true); assertEquals(n + 2, web.asked.size)
     }
 
     @Test fun canBeStopped() = runBlocking {

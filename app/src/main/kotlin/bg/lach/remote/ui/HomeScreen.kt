@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -48,16 +49,19 @@ fun HomeScreen(vm: MainViewModel) {
     if (room != null && room !in rooms) room = null
     val devices = lib.devices.filter { room == null || it.room == room }.sortedByDescending { it.pinned }
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().topSafe().padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        // „Готов“ се изписва само ако до логото и името остава място; иначе е само зелената точка
+        val roomy = LocalConfiguration.current.screenWidthDp - 174 >= 160 * LocalDensity.current.fontScale
+        Row(Modifier.fillMaxWidth().topSafe().padding(start = Edge, end = 8.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Logo(42.dp); Spacer(Modifier.width(12.dp))
             Text("Лъч", Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge, maxLines = 1, softWrap = false)
-            Status(vm, pill = true)
+            Status(vm, pill = roomy)
             IconButton({ vm.open(Screen.Settings) }) { Icon(Icons.Rounded.Settings, "Настройки") }
         }
         BlasterStrip(vm)
         if (lib.devices.isEmpty()) { Empty(vm); return@Column }
         val update by vm.updater.state.collectAsState()
         LazyVerticalGrid(GridCells.Adaptive(156.dp), Modifier.weight(1f), contentPadding = PaddingValues(Edge, 8.dp, Edge, 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (update.release != null) item(span = { GridItemSpan(maxLineSpan) }) { UpdateCard(vm) }
+            if (update.release != null) item(span = { GridItemSpan(maxLineSpan) }) { UpdateRow(vm) }
             if (!lib.settings.welcomeSeen) item(span = { GridItemSpan(maxLineSpan) }) { AimHint(vm) }
             item(span = { GridItemSpan(maxLineSpan) }) { Scenes(vm, lib.scenes) }
             if (rooms.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
@@ -86,7 +90,7 @@ private fun AimHint(vm: MainViewModel) = Column(Modifier.fillMaxWidth().clip(Rou
 @Composable
 private fun Empty(vm: MainViewModel) = Column(Modifier.fillMaxSize()) {
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp), Arrangement.Center) {
-        UpdateCard(vm, Modifier.padding(bottom = 24.dp))
+        UpdateRow(vm, Modifier.padding(bottom = 24.dp))
         AimPicture(Modifier.fillMaxWidth(0.6f).align(Alignment.CenterHorizontally)); Spacer(Modifier.height(28.dp))
         Text("Едно дистанционно за всичко вкъщи", style = MaterialTheme.typography.headlineLarge)
         Spacer(Modifier.height(10.dp))

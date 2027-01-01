@@ -3,6 +3,7 @@ package bg.lach.remote
 import android.content.pm.ActivityInfo
 import android.view.KeyEvent
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.ViewModelProvider
@@ -15,7 +16,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /** Истинското приложение, но без да излиза в интернет по време на тест. */
-class QuietApp : LachApp() { val web = FakeWeb(); override val updater by lazy { Updater(this, web) } }
+open class QuietApp : LachApp() { val web = FakeWeb(); override val updater by lazy { Updater(this, web) } }
+
+/** В GitHub вече има по-нова версия. */
+class NewsApp : QuietApp() { init { web.publish(99, "9.9", ByteArray(5_400_000)) } }
 
 /** Истинското стартиране: LachApp, MainActivity, USB слоят и посоката на екрана. */
 @RunWith(RobolectricTestRunner::class)
@@ -45,5 +49,15 @@ class LaunchTest {
         ui.onNodeWithText("Какъв е уредът?").assertExists()
         ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }; ui.waitForIdle()
         ui.onNodeWithText("Едно дистанционно за всичко вкъщи").assertExists()
+    }
+
+    /** Отваряш „Лъч“ и новата версия се показва сама: след анимацията, без да се търси в Настройки. */
+    @Test @Config(application = NewsApp::class) fun showsNewVersionByItself() {
+        val vm = ViewModelProvider(ui.activity)[MainViewModel::class.java]
+        ui.waitUntil(30_000) { vm.opening == null }
+        ui.waitUntil(10_000) { ui.onAllNodesWithText("Обнови").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("По-бързо търсене на марки").assertExists()
+        ui.onNodeWithText("По-късно").performClick(); ui.waitUntil(10_000) { !vm.updater.ask.value }; ui.waitForIdle()
+        ui.onNodeWithText("Обнови").assertDoesNotExist(); ui.onNodeWithText("Нова версия 9.9").assertExists()
     }
 }

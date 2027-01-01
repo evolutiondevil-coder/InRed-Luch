@@ -2,7 +2,6 @@ package bg.lach.remote.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -20,9 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -260,8 +257,8 @@ fun SettingsScreen(vm: MainViewModel) {
             item { RowItem("Пробен сигнал", "Гледай върха на предавателя през камерата на друг телефон: трябва да премигне в бяло или лилаво", Icons.Rounded.Sensors) {
                 scope.launch { if (vm.press(IrCode.Parsed(Proto.NEC, 0x00, 0x00))) vm.say("Пробният сигнал е изпратен.") } } }
             item { Section("Обновяване") }
-            if (update.release != null) item { UpdateCard(vm) }
-            item { Switched("Проверявай за нова версия", "Веднъж на ден, когато отвориш „Лъч“", s.updates) { v -> vm.settings { it.copy(updates = v) } } }
+            if (update.release != null) item { UpdateRow(vm) }
+            item { Switched("Проверявай за нова версия", "Всеки път, когато отвориш „Лъч“", s.updates) { v -> vm.settings { it.copy(updates = v) } } }
             item { RowItem("Провери сега", when (val u = update) {
                 Update.Checking -> "Проверявам…"; Update.Latest -> "Имаш последната версия."
                 is Update.Failed -> if (u.release == null) u.text else null
@@ -271,8 +268,7 @@ fun SettingsScreen(vm: MainViewModel) {
             item { RowItem("Данните ти остават в телефона", "Интернет се ползва само за нови версии: „Лъч“ чете един файл от GitHub, който вижда IP адреса ти, както всеки сайт. За уредите и телефона не се изпраща нищо. Няма достъп до местоположение, контакти и файлове.", Icons.Rounded.Shield) }
             item {
                 Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    // от картината за иконата се вижда средната част, както я изрязва и телефонът
-                    Image(painterResource(bg.lach.remote.R.mipmap.ic_launcher_art), null, Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)).scale(1.5f))
+                    Logo(64.dp)
                     Column { Text("Лъч", style = MaterialTheme.typography.titleLarge); Text("Версия ${bg.lach.remote.BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }

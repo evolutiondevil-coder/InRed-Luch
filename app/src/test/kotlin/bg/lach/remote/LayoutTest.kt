@@ -60,15 +60,16 @@ class LayoutTest {
         val bars = WindowInsetsCompat.Builder().setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, (32 * d).toInt(), 0, 0)).setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, (48 * d).toInt())).build()
         ui.setContent { DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(font) then DeviceConfigurationOverride.WindowInsets(bars)) { LachRoot(vm) } }
         val limit = ui.onAllNodes(isRoot()).onFirst().fetchSemanticsNode().size.height - 48 * d
-        web.publish(99, "1.9", ByteArray(5_400_000), news = "\"По-бързо разпознаване на старо дистанционно\""); runBlocking { vm.updater.start(true) }
+        web.publish(99, "1.9", ByteArray(5_400_000), news = "\"По-бързо разпознаване на старо дистанционно\"")
 
         fun see(screen: String) { look(name, screen, limit, d); ui.onAllNodes(hasScrollAction()).fetchSemanticsNodes().indices.firstOrNull { i -> ui.onAllNodes(hasScrollAction())[i].fetchSemanticsNode().config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null }?.let { i ->
             repeat(30) { val n = ui.onAllNodes(hasScrollAction())[i]; val r = n.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]; if (r.value() < r.maxValue()) n.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 4000f) }; ui.waitForIdle() }
             look(name, "$screen, краят", limit, d) } }
+        vm.update { lib }; see("начало без нова версия"); runBlocking { vm.updater.start(true) }; vm.updater.later()
         for (state in listOf(BlasterState.Unplugged, BlasterState.Failed("Предавателят не отговаря. Извади го и го включи пак."), BlasterState.Ready("Ocrustar EKX5S-T", "045C:0184", "02AA"))) {
             fake.state.value = state; val s = when (state) { is BlasterState.Ready -> "готов"; is BlasterState.Failed -> "грешка"; else -> "изключен" }
             vm.update { Library(settings = lib.settings) }; vm.home(); see("начало празно, $s")
-            vm.update { lib }; vm.home(); see("начало, $s"); if (state is BlasterState.Unplugged) { vm.updater.later(); see("начало без карта") ; runBlocking { vm.updater.check() } }
+            vm.update { lib }; vm.home(); see("начало, $s")
             for (id in listOf("tv", "ac", "led", "fan", "x")) { vm.home(Screen.Remote(id)); settle(); see("уред $id, $s") }
             vm.home(Screen.Scan(Category.TV, "Samsung")); settle(); see("търсене, $s"); vm.home(Screen.AcScan(null)); settle(); see("търсене климатик, $s"); vm.home(Screen.Identify(null)); settle(); see("познай, $s")
             vm.home(Screen.Preview(db.remotes(Category.TV, "Samsung").take(3))); settle(); see("проба, $s"); vm.home(Screen.AcPreview(ac.candidates("Gree").take(3))); settle(); see("проба климатик, $s"); vm.home(Screen.Settings); see("настройки, $s")
@@ -81,10 +82,11 @@ class LayoutTest {
             vm.home(Screen.Home); ui.waitForIdle(); vm.home(at); settle()
             for (o in open) { val m = hasText(o) and hasClickAction(); if (ui.onAllNodes(m).fetchSemanticsNodes().isEmpty()) ui.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(m); ui.onAllNodes(m).onLast().performClick(); ui.waitForIdle() }
             val roots = ui.onAllNodes(isRoot()); val last = roots.fetchSemanticsNodes().lastIndex; val h = roots[last].fetchSemanticsNode().size.height
-            if (System.getProperty("frames").orEmpty().isNotEmpty()) roots[last].captureRoboImage(File(System.getProperty("frames"), "$name/панел $main.png").path)
+            if (System.getProperty("frames").orEmpty().isNotEmpty()) roots[last].captureRoboImage(File(System.getProperty("frames"), "$name/панел ${main.replace('/', '-')}.png").path)
             val b = ui.onAllNodes(hasText(main) and hasClickAction()).onLast().fetchSemanticsNode().let { it.positionInRoot.y + it.size.height }
             if (b > h + 1) bad += "панел: „$main“ е извън екрана"
         }
+        vm.updater.open(); sheet(Screen.Home, "По-късно"); vm.updater.later()
         sheet(Screen.Preview(db.remotes(Category.TV, "Samsung").take(1)), "Запази", "Работи, запази го")
         sheet(Screen.Edit("tv"), "Изтрий бутона", "Меню"); sheet(Screen.Edit("tv"), "Отказ", "Изтрий уреда")
         sheet(Screen.SceneEdit("m"), "LED лента", "Добави стъпка"); sheet(Screen.SceneEdit("m"), "Изключи климатика", "Добави стъпка", "Климатик - Работа")
