@@ -51,8 +51,10 @@ fun HomeScreen(vm: MainViewModel) {
             Status(vm)
             IconButton({ vm.open(Screen.Settings) }) { Icon(Icons.Rounded.Settings, "Настройки") }
         }
-        if (lib.devices.isEmpty()) { Empty(vm); return@Column }
+        if (lib.devices.isEmpty()) { UpdateCard(vm, Modifier.padding(horizontal = Edge, vertical = 8.dp)); Empty(vm); return@Column }
+        val update by vm.updater.state.collectAsState()
         LazyVerticalGrid(GridCells.Adaptive(156.dp), Modifier.weight(1f), contentPadding = PaddingValues(Edge, 8.dp, Edge, 40.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (update.release != null) item(span = { GridItemSpan(maxLineSpan) }) { UpdateCard(vm) }
             if (!lib.settings.welcomeSeen) item(span = { GridItemSpan(maxLineSpan) }) { AimHint(vm) }
             item(span = { GridItemSpan(maxLineSpan) }) { Scenes(vm, lib.scenes) }
             if (rooms.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {

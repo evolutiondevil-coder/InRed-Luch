@@ -17,11 +17,12 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.io.InputStream
 
-class LachApp : Application() {
+open class LachApp : Application() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val store by lazy { Store(File(filesDir, "library.json"), scope) }
     val data by lazy { Databases(scope) { assets.open(it) } }
     val blaster by lazy { UsbBlaster(this) }
+    open val updater by lazy { Updater(this) }
 }
 
 /** Вградените бази се зареждат веднъж, във фонов режим. */

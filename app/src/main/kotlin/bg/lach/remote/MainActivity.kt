@@ -24,7 +24,7 @@ class MainActivity : ComponentActivity() {
         val app = application as LachApp
         object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T = MainViewModel(app.blaster, app.store, app.data) as T
+            override fun <T : ViewModel> create(modelClass: Class<T>): T = MainViewModel(app.blaster, app.store, app.data, app.updater) as T
         }
     }
 
@@ -56,7 +56,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onStart() { super.onStart(); tilt.enable() }
+    override fun onStart() { super.onStart(); tilt.enable(); vm.startUpdates() }
     override fun onStop() { tilt.disable(); super.onStop() }
 
     override fun onResume() {

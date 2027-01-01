@@ -32,7 +32,7 @@ sealed interface Screen {
     data object Settings : Screen
 }
 
-class MainViewModel(val blaster: IrBlaster, private val store: Store, val data: Databases) : ViewModel() {
+class MainViewModel(val blaster: IrBlaster, private val store: Store, val data: Databases, val updater: Updater) : ViewModel() {
     val library: StateFlow<Library> = store.library
     val stack = mutableStateListOf<Screen>(Screen.Home)
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
@@ -52,6 +52,18 @@ class MainViewModel(val blaster: IrBlaster, private val store: Store, val data: 
     fun greet() { if (!greeted) { greeted = true; play(library.value.settings.opening) } }
     fun play(style: OpenStyle) { opening = when (style) { OpenStyle.NONE -> null; OpenStyle.RANDOM -> OpenStyle.PLAYABLE.random(); else -> style } }
     fun opened() { opening = null }
+
+    // ------------------------------------------------------------ обновяване
+
+    private var updateJob: Job? = null
+    private fun updating(block: suspend () -> Unit) { if (updateJob?.isActive != true) updateJob = viewModelScope.launch { block() } }
+
+    /** При всяко отваряне; самата проверка е най-много веднъж на ден и само ако е разрешена в Настройки. */
+    fun startUpdates() = updating { updater.start(library.value.settings.updates) }
+    fun checkUpdate() = updating { updater.check() }
+    /** Тегли, ако още не е свалено, и отваря прозореца за инсталиране. */
+    fun loadUpdate() { val r = updater.state.value.release ?: return; updating { if (updater.load(r)) updater.install(r) } }
+    fun stopUpdate() { updateJob?.cancel() }
 
     // ------------------------------------------------------------ посока на екрана
 

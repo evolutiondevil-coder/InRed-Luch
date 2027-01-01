@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Нарочно няма нито едно <uses-permission>: без INTERNET приложението не може да изпрати нищо навън. -->
+<!-- Интернетът е само за обновяването: Updater.kt чете от едно място в GitHub и не изпраща нищо. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
 
     <uses-feature android:name="android.hardware.usb.host" android:required="true" />
 
-    <!-- Библиотеките не могат да добавят тези разрешения зад гърба ни. -->
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- За да може „Обнови“ да отвори прозореца на Android за инсталиране. Потребителят потвърждава. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- Библиотеките не могат да добавят това разрешение зад гърба ни. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
     <application
@@ -16,6 +19,7 @@
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="false"
+        android:usesCleartextTraffic="false"
         android:theme="@style/Theme.Lach">
         <activity
             android:name=".MainActivity"
@@ -34,6 +38,15 @@
                 android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
                 android:resource="@xml/device_filter" />
         </activity>
+
+        <!-- Дава на инсталатора на Android достъп само до свалената нова версия. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.update"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_paths" />
+        </provider>
 
         <!-- Библиотеката за емоджи би поискала шрифт през Google Play услугите. Не ни трябва. -->
         <provider

@@ -56,6 +56,7 @@ class FakeBlaster : IrBlaster {
 class ScreensTest {
     @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
     private val fake = FakeBlaster()
+    private val web = FakeWeb()
     private val scope = CoroutineScope(Dispatchers.IO)
     private val dir = Files.createTempDirectory("lach").toFile()
     private lateinit var vm: MainViewModel
@@ -63,7 +64,7 @@ class ScreensTest {
     private fun start(lib: Library = Library()) {
         val assets = ui.activity.assets
         val store = Store(File(dir, "library.json"), scope); store.update { lib }
-        vm = MainViewModel(fake, store, Databases(scope) { assets.open(it) })
+        vm = MainViewModel(fake, store, Databases(scope) { assets.open(it) }, Updater(ui.activity, web))
         runBlocking { vm.data.codes.await(); vm.data.ac.await() }
         ui.setContent { LachRoot(vm) }
     }
@@ -181,6 +182,21 @@ class ScreensTest {
         vm.held(up = true); assertFalse("без ново завъртане сензорът не го отменя", vm.flipped)
         vm.held(up = false); vm.held(up = true); assertTrue(vm.flipped)
         vm.hold(HoldMode.NORMAL); vm.held(up = false); vm.held(up = true); assertFalse(vm.flipped)
+    }
+
+    /** Картата за нова версия: показва се, тегли, обяснява грешката и не закрива уредите. */
+    @Test fun updates() {
+        web.publish(99, "1.4", ByteArray(5_400_000), news = "\"Нови марки климатици\",\"По-бързо разпознаване на старо дистанционно\"", sha = "0".repeat(64))
+        start(); vm.startUpdates(); await("Нова версия 1.4"); await("Първия път Android ще поиска"); shot("27-nova-versiya-prazno")
+        demo(); await("Уредба"); await("Обнови"); shot("28-nova-versiya")
+        ui.onNodeWithText("Обнови").performClick(); await("пристигна повреден"); await("Опитай пак")
+        ui.onNodeWithText("По-късно").performClick(); ui.waitForIdle(); ui.onNodeWithText("Нова версия 1.4").assertDoesNotExist()
+        vm.home(Screen.Settings); await("Как държиш"); fun to(t: String) = ui.onNode(hasScrollAction()).performScrollToNode(hasText(t, substring = true))
+        to("Провери сега"); ui.onNodeWithText("Провери сега").performClick(); ui.waitUntil(5_000) { vm.updater.state.value is Update.Found }; to("Данните ти остават"); shot("29-obnovyavane")
+        web.publish(1, "1.0", ByteArray(5)); ui.onNodeWithText("Провери сега").performClick(); await("Имаш последната версия")
+        web.files.clear(); ui.onNodeWithText("Провери сега").performClick(); await("Няма връзка с GitHub")
+        ui.onNodeWithText("Проверявай за нова версия").performClick(); assertFalse(vm.library.value.settings.updates)
+        vm.settings { it.copy(theme = ThemeMode.LIGHT) }; web.publish(99, "1.4", ByteArray(5_400_000), news = "\"Нови марки климатици\""); ui.onNodeWithText("Провери сега").performClick(); ui.waitUntil(5_000) { vm.updater.state.value is Update.Found }; shadowOf(ui.activity.packageManager).setCanRequestPackageInstalls(true); vm.home(); await("Обнови"); ui.onNodeWithText("Първия път", substring = true).assertDoesNotExist(); shot("30-nova-versiya-svetlo")
     }
 
     /** Всяка анимация тръгва, свършва сама и отдолу остава приложението. */

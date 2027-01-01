@@ -14,10 +14,13 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
+/** Истинското приложение, но без да излиза в интернет по време на тест. */
+class QuietApp : LachApp() { val web = FakeWeb(); override val updater by lazy { Updater(this, web) } }
+
 /** Истинското стартиране: LachApp, MainActivity, USB слоят и посоката на екрана. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(qualifiers = "w411dp-h891dp-420dpi")
+@Config(application = QuietApp::class, qualifiers = "w411dp-h891dp-420dpi")
 class LaunchTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
 
@@ -27,6 +30,7 @@ class LaunchTest {
         assertTrue("анимацията трябва да е тръгнала", vm.library.value.settings.opening == bg.lach.core.OpenStyle.NEON && vm.greeted)
         ui.waitUntil(30_000) { vm.opening == null }
         ui.runOnUiThread { vm.greet() }; assertNull(vm.opening)
+        ui.waitUntil(5_000) { (ui.activity.application as QuietApp).web.asked == listOf(bg.lach.core.Release.LATEST) } // и веднъж пита за нова версия
         ui.onNodeWithText("Едно дистанционно за всичко вкъщи").assertExists()
         ui.onNodeWithText("Включи предавателя").assertExists()
         assertEquals(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, ui.activity.requestedOrientation)

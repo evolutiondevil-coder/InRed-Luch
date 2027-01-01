@@ -50,7 +50,7 @@ enum class OpenStyle(val bg: String, val about: String) {
 data class Settings(
     val theme: ThemeMode = ThemeMode.SYSTEM, val accent: Int = 0, val haptics: Boolean = true, val keepScreenOn: Boolean = true,
     val volumeKeys: Boolean = true, val repeatHold: Boolean = true, val welcomeSeen: Boolean = false, val hold: HoldMode = HoldMode.AUTO,
-    val opening: OpenStyle = OpenStyle.NEON,
+    val opening: OpenStyle = OpenStyle.NEON, val updates: Boolean = true,
 )
 
 @Serializable

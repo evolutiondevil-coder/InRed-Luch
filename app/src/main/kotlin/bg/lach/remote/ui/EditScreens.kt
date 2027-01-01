@@ -30,6 +30,7 @@ import bg.lach.core.*
 import bg.lach.remote.BlasterState
 import bg.lach.remote.MainViewModel
 import bg.lach.remote.Screen
+import bg.lach.remote.Update
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -210,6 +211,7 @@ private fun Switched(title: String, text: String, on: Boolean, onChange: (Boolea
 fun SettingsScreen(vm: MainViewModel) {
     val lib by vm.library.collectAsState(); val s = lib.settings; val st by vm.blaster.state.collectAsState()
     val ctx = LocalContext.current; val scope = rememberCoroutineScope()
+    val update by vm.updater.state.collectAsState()
     var pending by remember { mutableStateOf<String?>(null) }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch { val ok = withContext(Dispatchers.IO) { runCatching { ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(Library.encode(lib).toByteArray()) } }.isSuccess }; vm.say(if (ok) "Архивът е записан." else "Архивът не се записа.") } }
@@ -257,8 +259,16 @@ fun SettingsScreen(vm: MainViewModel) {
                 when (val x = st) { is BlasterState.Ready -> "USB ${x.usbId}, фърмуер ${x.identity}"; is BlasterState.Failed -> x.reason; else -> null }, Icons.Rounded.Usb) }
             item { RowItem("Пробен сигнал", "Гледай върха на предавателя през камерата на друг телефон: трябва да премигне в бяло или лилаво", Icons.Rounded.Sensors) {
                 scope.launch { if (vm.press(IrCode.Parsed(Proto.NEC, 0x00, 0x00))) vm.say("Пробният сигнал е изпратен.") } } }
+            item { Section("Обновяване") }
+            if (update.release != null) item { UpdateCard(vm) }
+            item { Switched("Проверявай за нова версия", "Веднъж на ден, когато отвориш „Лъч“", s.updates) { v -> vm.settings { it.copy(updates = v) } } }
+            item { RowItem("Провери сега", when (val u = update) {
+                Update.Checking -> "Проверявам…"; Update.Latest -> "Имаш последната версия."
+                is Update.Failed -> if (u.release == null) u.text else null
+                else -> "Инсталирана е ${bg.lach.remote.BuildConfig.VERSION_NAME}"
+            }, Icons.Rounded.Refresh) { vm.checkUpdate() } }
             item { Section("Поверителност") }
-            item { RowItem("Без достъп до интернет", "„Лъч“ няма разрешение за мрежа, местоположение, контакти или файлове. Провери сам: Настройки на телефона → Приложения → Лъч → Разрешения. Всичко остава в телефона.", Icons.Rounded.Shield) }
+            item { RowItem("Данните ти остават в телефона", "Интернет се ползва само за нови версии: „Лъч“ чете един файл от GitHub, който вижда IP адреса ти, както всеки сайт. За уредите и телефона не се изпраща нищо. Няма достъп до местоположение, контакти и файлове.", Icons.Rounded.Shield) }
             item {
                 Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     // от картината за иконата се вижда средната част, както я изрязва и телефонът
